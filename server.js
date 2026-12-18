@@ -28,7 +28,42 @@ import {filterImageFromURL, deleteLocalFiles} from './util/util.js';
   //   the filtered image file [!!TIP res.sendFile(filteredpath); might be useful]
 
     /**************************************************************************** */
+  // GET /filteredimage?image_url={{URL}}
+  // Downloads an image from a public URL, filters it and returns the result
+  app.get("/filteredimage", async (req, res) => {
+    const { image_url } = req.query;
 
+    // 1. Validate that the query parameter exists
+    if (!image_url) {
+      return res.status(400).send({ error: "image_url query parameter is required" });
+    }
+
+    // 2. Validate that it is a well-formed http/https URL
+    let url;
+    try {
+      url = new URL(image_url);
+    } catch {
+      return res.status(400).send({ error: "image_url is not a valid URL" });
+    }
+    if (!["http:", "https:"].includes(url.protocol)) {
+      return res.status(400).send({ error: "image_url must start with http:// or https://" });
+    }
+
+    // 3. Download and filter the image
+    let filteredPath;
+    try {
+      filteredPath = await filterImageFromURL(image_url);
+    } catch (error) {
+      // The URL is not an image, or it could not be downloaded/processed
+      return res.status(422).send({ error: "Unable to process image: the URL does not point to a valid image" });
+    }
+
+    // 4. Send the filtered image, then delete it from the server
+    res.status(200).sendFile(filteredPath, (err) => {
+      deleteLocalFiles([filteredPath]);
+      if (err) console.error("Error sending file:", err);
+    });
+  });
   //! END @TODO1
   
   // Root Endpoint
